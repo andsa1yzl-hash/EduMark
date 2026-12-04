@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Выписка оценок</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+      font-weight: 400;
+      background-color: #E5E7EB;
+      color: #222222;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Адаптивная мобильная оболочка */
+    .app-shell {
+      width: 100%;
+      max-width: 420px;
+      height: 100dvh;
+      margin: 0 auto;
+      background-color: #FAFAFA;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+      overflow: hidden;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        background-color: #FAFAFA;
+      }
+      .app-shell {
+        max-width: 100%;
+        box-shadow: none;
+      }
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-area::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Строгая цветовая система плашек оценок со скриншота */
+    .grade-emerald {
+      background-color: #137E35;
+      color: #FFFFFF;
+    }
+    .grade-lime {
+      background-color: #8BC31A;
+      color: #FFFFFF;
+    }
+    .grade-amber {
+      background-color: #F2C94C;
+      color: #FFFFFF;
+    }
+    .grade-coral {
+      background-color: #EF4444;
+      color: #FFFFFF;
+    }
+
+    /* Пунктирный разделитель между карточками предметов */
+    .subject-divider {
+      border-bottom: 1px dashed #D4D4D4;
+    }
+
+    /* Анимация вращения иконки обновления */
+    @keyframes spinOnce {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spin-anim {
+      animation: spinOnce 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Анимация всплывающего окна */
+    @keyframes sheetSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .sheet-animate {
+      animation: sheetSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- Верхняя тёмно-зелёная панель -->
+    <header class="bg-[#1E4620] text-white px-4 h-[52px] flex items-center justify-between shrink-0 z-20 select-none">
+      <div class="flex items-center gap-3.5">
+        <button id="menuBtn" aria-label="Меню" class="p-1.5 -ml-1.5 rounded-[3px] active:bg-white/10 transition">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round">
+            <line x1="3" y1="6.5" x2="21" y2="6.5" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="17.5" x2="21" y2="17.5" />
+          </svg>
+        </button>
+        <h1 id="headerTitle" class="text-[18px] font-normal tracking-[-0.01em] leading-none">
+          Выписка оценок
+        </h1>
+      </div>
+
+      <button id="refreshBtn" aria-label="Сбросить или обновить" title="Сбросить к исходным оценкам" class="p-1.5 -mr-1.5 rounded-[3px] active:bg-white/10 transition">
+        <svg id="refreshIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Прокручиваемая область с предметами -->
+    <main id="mainContent" class="scroll-area pb-7">
+      <!-- Предметы рендерятся динамически -->
+    </main>
+
+    <!-- Нижняя панель навигации -->
+    <nav class="bg-[#1E4620] h-[56px] shrink-0 grid grid-cols-5 items-center px-1 z-20 select-none border-t border-white/10">
+      <!-- 1. Лента -->
+      <button data-tab="lenta" class="nav-tab flex flex-col items-center justify-center gap-1 h-full text-[#9BB5A0] transition">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="3" y="4" width="7" height="16" rx="1" />
+          <rect x="12" y="4" width="9" height="7" rx="1" />
+          <rect x="12" y="13" width="9" height="7" rx="1" />
+        </svg>
+        <span class="text-[11px] leading-none font-normal">Лента</span>
+      </button>
+
+      <!-- 2. Расписание -->
+      <button data-tab="schedule" class="nav-tab flex flex-col items-center justify-center gap-1 h-full text-[#9BB5A0] transition">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2" />
+          <path d="M9.5 2h5" />
+          <path d="M12 2v3" />
+          <path d="M18.5 5.5l1.5-1.5" />
+        </svg>
+        <span class="text-[11px] leading-none font-normal">Расписание</span>
+      </button>
+
+      <!-- 3. Календарь -->
+      <button data-tab="calendar" class="nav-tab flex flex-col items-center justify-center gap-1 h-full text-[#9BB5A0] transition">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="1.5" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="9" x2="21" y2="9" />
+          <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+          <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="text-[11px] leading-none font-normal">Календарь</span>
+      </button>
+
+      <!-- 4. Выписка -->
+      <button data-tab="extract" class="nav-tab flex flex-col items-center justify-center gap-1 h-full text-[#E8C766] transition">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="10" x2="20" y2="10" />
+          <line x1="4" y1="14" x2="20" y2="14" />
+          <line x1="4" y1="18" x2="15" y2="18" />
+        </svg>
+        <span class="text-[11px] leading-none font-medium text-[#E8C766]">Выписка</span>
+      </button>
+
+      <!-- 5. Табель -->
+      <button data-tab="report" class="nav-tab flex flex-col items-center justify-center gap-1 h-full text-[#9BB5A0] transition">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="4" y="11" width="3.5" height="9" rx="0.5" />
+          <rect x="10.25" y="5" width="3.5" height="15" rx="0.5" />
+          <rect x="16.5" y="9" width="3.5" height="11" rx="0.5" />
+        </svg>
+        <span class="text-[11px] leading-none font-normal">Табель</span>
+      </button>
+    </nav>
+
+    <!-- Боковое меню (Drawer) -->
+    <div id="drawerOverlay" class="fixed inset-0 bg-slate-900/35 z-30 hidden opacity-0 transition-opacity duration-200"></div>
+    <aside id="sideDrawer" class="fixed top-0 bottom-0 left-0 w-[270px] bg-white z-40 transform -translate-x-full transition-transform duration-200 shadow-xl flex flex-col">
+      <div class="bg-[#1E4620] text-white p-5 pt-7">
+        <div class="w-10 h-10 rounded-[4px] bg-white/15 flex items-center justify-center text-[15px] font-medium mb-3">
+          9А
+        </div>
+        <div class="font-medium text-[15px]">Дневник успеваемости</div>
+        <div class="text-[12.5px] text-white/75 font-normal mt-0.5">II четверть • Режим редактирования</div>
+      </div>
+      <div class="p-3 space-y-1 flex-1 text-[14px] font-normal">
+        <button onclick="closeDrawer()" class="w-full text-left px-3 py-2.5 rounded-[4px] bg-[#1E4620]/10 text-[#1E4620] font-medium flex items-center justify-between">
+          <span>Выписка оценок</span>
+          <span class="text-[11px] bg-[#137E35] text-white px-1.5 py-0.5 rounded-[2px] font-normal">Активно</span>
+        </button>
+        <button onclick="openAddSubjectModal()" class="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-gray-100 text-gray-700 transition">
+          + Добавить новый предмет
+        </button>
+        <button onclick="resetDefaultData()" class="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-gray-100 text-gray-700 transition">
+          Сбросить к исходным оценкам
+        </button>
+      </div>
+      <div class="p-4 border-t border-gray-200 text-[12px] text-gray-500 font-normal">
+        Нажмите на оценку, заголовок предмета или блок СОР/СОЧ для редактирования
+      </div>
+    </aside>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 bg-neutral-800/95 text-white text-[12.5px] font-normal px-3.5 py-1.5 rounded-[4px] shadow-md opacity-0 transition-opacity duration-200 z-50 whitespace-nowrap">
+      Сохранено
+    </div>
+
+    <!-- Универсальное модальное окно -->
+    <div id="modalBackdrop" class="fixed inset-0 bg-black/40 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modalBox" class="bg-white rounded-t-[6px] sm:rounded-[4px] border border-gray-200 w-full max-w-[400px] shadow-xl overflow-hidden sheet-animate">
+        <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-[#FAFAFA]">
+          <h3 id="modalTitle" class="font-medium text-[15px] text-[#222222]">Редактирование</h3>
+          <button onclick="closeModal()" aria-label="Закрыть" class="text-gray-400 hover:text-gray-700 p-1 rounded-[3px] hover:bg-gray-100 transition">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div id="modalBody" class="p-4 text-[14px] font-normal text-gray-700"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kundelik_extract_v2';
+
+    // Начальные данные (без верхнего безымянного предмета)
+    const initialSubjects = [
+      {
+        id: 'math',
+        title: 'Математика',
+        grades: [
+          { score: 6,  max: 10, date: '04 ноября', topic: 'Квадратные уравнения' },
+          { score: 9,  max: 10, date: '07 ноября', topic: 'Теорема Виета' },
+          { score: 10, max: 10, date: '11 ноября', topic: 'Биквадратные уравнения' },
+          { score: 10, max: 10, date: '14 ноября', topic: 'Дробно-рациональные уравнения' },
+          { score: 9,  max: 10, date: '18 ноября', topic: 'Решение текстовых задач' },
+          { score: 9,  max: 10, date: '21 ноября', topic: 'Квадратичная функция' },
+          { score: 10, max: 10, date: '25 ноября', topic: 'Свойства параболы' },
+          { score: 7,  max: 10, date: '28 ноября', topic: 'Метод интервалов' },
+          { score: 6,  max: 10, date: '01 декабря', topic: 'Системы неравенств' },
+          { score: 10, max: 10, date: '04 декабря', topic: 'Подготовка к СОР №2' }
+        ],
+        sorScore: 14,
+        sorMax: 19
+      },
+      {
+        id: 'history-kz',
+        title: 'История Казахстана',
+        grades: [
+          { score: 9,  max: 10, date: '12 ноября', topic: 'Образование Казахского ханства' },
+          { score: 10, max: 10, date: '19 ноября', topic: 'Укрепление ханства при Касым хане' },
+          { score: 9,  max: 10, date: '26 ноября', topic: 'Внешняя политика Хакназар хана' }
+        ],
+        sorScore: null,
+        sorMax: 20
+      }
+    ];
+
+    function loadSubjects() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(initialSubjects));
+    }
+
+    function persistSubjects() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects));
+      } catch (e) {}
+    }
+
+    let subjects = loadSubjects();
+
+    // Определение цвета плашки в зависимости от процента выполнения
+    function getGradeColorClass(score, max = 10) {
+      const ratio = max > 0 ? score / max : 0;
+      if (ratio >= 0.85) return 'grade-emerald'; // 9-10 из 10
+      if (ratio >= 0.65) return 'grade-lime';    // 7-8 из 10
+      if (ratio >= 0.45) return 'grade-amber';   // 5-6 из 10
+      return 'grade-coral';                      // 1-4 из 10
+    }
+
+    // Построение плавного синего графика (#0099ff) с мягкой голубой заливкой
+    function buildChartSVG(subject) {
+      const gradId = `grad_${subject.id}`;
+      const grades = subject.grades;
+
+      if (!grades || grades.length === 0) {
+        return `
+          <div class="h-[52px] flex items-center text-[11.5px] text-gray-400">
+            Нет оценок для графика
+          </div>
+        `;
+      }
+
+      const width = 270;
+      const height = 54;
+      const padTop = 7;
+      const padBottom = 9;
+      const usableH = height - padTop - padBottom;
+
+      const pts = grades.map((g, idx) => {
+        const x = grades.length === 1
+          ? width / 2
+          : (idx / (grades.length - 1)) * width;
+        const ratio = Math.max(0, Math.min(1, g.max > 0 ? g.score / g.max : 0));
+        const y = padTop + (1 - ratio) * usableH;
+        return { x, y };
+      });
+
+      let pathD = '';
+      if (pts.length === 1) {
+        pathD = `M 0 ${pts[0].y.toFixed(1)} L ${width} ${pts[0].y.toFixed(1)}`;
+      } else {
+        pathD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i];
+          const p1 = pts[i + 1];
+          const midX = ((p0.x + p1.x) / 2).toFixed(1);
+          const midY = ((p0.y + p1.y) / 2).toFixed(1);
+          pathD += ` Q ${p0.x.toFixed(1)} ${p0.y.toFixed(1)}, ${midX} ${midY}`;
+        }
+        const last = pts[pts.length - 1];
+        pathD += ` T ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+      }
+
+      const endX = pts.length === 1 ? width : pts[pts.length - 1].x.toFixed(1);
+      const startX = pts.length === 1 ? 0 : pts[0].x.toFixed(1);
+      const areaD = `${pathD} L ${endX} ${height} L ${startX} ${height} Z`;
+
+      return `
+        <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" class="w-full h-[52px] block overflow-visible">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0099FF" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#0099FF" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <path d="${areaD}" fill="url(#${gradId})" />
+          <path d="${pathD}" fill="none" stroke="#0099FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      `;
+    }
+
+    // Рендер всех карточек предметов в строгом квадратном стиле со скриншота
+    function renderSubjects() {
+      const container = document.getElementById('mainContent');
+      container.innerHTML = '';
+
+      subjects.forEach((subj, sIdx) => {
+        const section = document.createElement('section');
+        section.className = 'px-3 pt-3.5 pb-4 subject-divider';
+
+        // Заголовок предмета НАД карточкой + синяя иконка "?" справа
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex items-center justify-between mb-2.5 px-0.5';
+        headerRow.innerHTML = `
+          <button type="button" onclick="openEditSubjectModal(${sIdx})" title="Нажмите, чтобы переименовать или удалить предмет" class="text-left text-[16px] font-medium text-[#222222] tracking-[-0.01em] leading-tight hover:text-[#1E4620] transition">
+            ${subj.title}
+          </button>
+          <button type="button" onclick="openHelpModal(${sIdx})" aria-label="Статистика и подсказка по предмету ${subj.title}" class="text-[#0099FF] hover:opacity-80 p-0.5 transition">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0099FF" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </button>
+        `;
+        section.appendChild(headerRow);
+
+        // Квадратная белая карточка с тонкой рамкой 1px solid #e0e0e0 и скруглением 4px
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-[4px] border border-[#E0E0E0] overflow-hidden';
+
+        // Верхний блок карточки: сетка из 5 прямоугольных плашек оценок в ряд
+        const gradesGrid = document.createElement('div');
+        gradesGrid.className = 'p-[10px] grid grid-cols-5 gap-[5px]';
+
+        subj.grades.forEach((g, gIdx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => openEditGradeModal(sIdx, gIdx);
+          btn.title = 'Нажмите, чтобы изменить оценку';
+          btn.className = `${getGradeColorClass(g.score, g.max)} font-medium text-[13px] h-[30px] rounded-[3px] flex items-center justify-center tracking-[-0.01em] active:opacity-85 transition select-none`;
+          btn.textContent = `${g.score}/${g.max}`;
+          gradesGrid.appendChild(btn);
+        });
+
+        // Аккуратная почти квадратная кнопка "+" для быстрого добавления оценки
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.onclick = () => openAddGradeModal(sIdx);
+        addBtn.ariaLabel = 'Добавить оценку';
+        addBtn.title = 'Добавить оценку';
+        addBtn.className = 'h-[30px] rounded-[3px] border border-dashed border-[#D4D4D4] text-gray-400 hover:text-[#1E4620] hover:border-[#1E4620]/50 hover:bg-gray-50 flex items-center justify-center transition select-none';
+        addBtn.innerHTML = `
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        `;
+        gradesGrid.appendChild(addBtn);
+
+        card.appendChild(gradesGrid);
+
+        // Нижний блок: разделён тонкой горизонтальной и вертикальной линиями (#e5e5e5)
+        // Левая колонка (~72%) и правая колонка (~28%)
+        const bottomSplit = document.createElement('div');
+        bottomSplit.className = 'border-t border-[#E5E5E5] grid grid-cols-[72%_28%] min-h-[82px]';
+
+        // Левая колонка: "График оценок" + синий график
+        const leftChart = document.createElement('div');
+        leftChart.className = 'pt-2 pl-3 pr-1 pb-0 flex flex-col justify-between overflow-hidden';
+        leftChart.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[12px] font-normal text-[#222222] leading-none">График оценок</span>
+          </div>
+          <div class="w-full mt-auto">
+            ${buildChartSVG(subj)}
+          </div>
+        `;
+
+        // Правая колонка: СОР/СОЧ
+        const rightBox = document.createElement('div');
+        rightBox.className = 'border-l border-[#E5E5E5] px-2 py-2 flex items-center justify-center text-center';
+
+        if (subj.sorScore !== null && subj.sorScore !== '') {
+          rightBox.innerHTML = `
+            <button type="button" onclick="openEditSorModal(${sIdx})" title="Нажмите, чтобы изменить балл СОр/СОч" class="bg-white border-[1.5px] border-[#8BC31A] rounded-[4px] px-2 py-1.5 flex items-center justify-center gap-1 hover:bg-lime-50/40 active:opacity-80 transition">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="#8BC31A">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+              </svg>
+              <span class="text-[14px] font-normal text-[#111111] tracking-[-0.01em] leading-none">${subj.sorScore}/${subj.sorMax}</span>
+            </button>
+          `;
+        } else {
+          rightBox.innerHTML = `
+            <button type="button" onclick="openEditSorModal(${sIdx})" title="Нажмите, чтобы указать балл за СОр/СОч" class="w-full h-full rounded-[3px] hover:bg-gray-50 active:bg-gray-100 transition flex items-center justify-center p-0.5">
+              <p class="text-[10.5px] leading-[1.28] text-[#8E8E93] font-normal">
+                Здесь будут<br/>отображаться<br/>оценки за СОр<br/>и СОч
+              </p>
+            </button>
+          `;
+        }
+
+        bottomSplit.appendChild(leftChart);
+        bottomSplit.appendChild(rightBox);
+        card.appendChild(bottomSplit);
+        section.appendChild(card);
+        container.appendChild(section);
+      });
+
+      // Кнопка "+ Добавить предмет" в самом низу списка
+      const addSubjWrap = document.createElement('div');
+      addSubjWrap.className = 'pt-4 px-3 flex justify-center';
+      addSubjWrap.innerHTML = `
+        <button type="button" onclick="openAddSubjectModal()" class="text-[13px] font-normal text-[#444444] hover:text-[#1E4620] bg-white hover:bg-gray-50 border border-[#E0E0E0] px-4 py-2 rounded-[4px] flex items-center gap-1.5 transition">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Добавить предмет</span>
+        </button>
+      `;
+      container.appendChild(addSubjWrap);
+    }
+
+    // Расчёт среднего процента качества по предмету
+    function calcAveragePercent(grades) {
+      if (!grades || grades.length === 0) return 0;
+      const sumRatio = grades.reduce((acc, g) => acc + (g.max > 0 ? g.score / g.max : 0), 0);
+      return Math.round((sumRatio / grades.length) * 100);
+    }
+
+    // Toast-уведомление
+    let toastTimer = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1700);
+    }
+
+    // Модальное окно редактирования конкретной оценки (включая добавление новой рядом)
+    function openEditGradeModal(sIdx, gIdx) {
+      const subj = subjects[sIdx];
+      const grade = subj.grades[gIdx];
+
+      document.getElementById('modalTitle').textContent = `${subj.title} • Оценка #${gIdx + 1}`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-4">
+          <!-- Быстрый выбор балла от 1 до 10 -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[12.5px] text-gray-500">Быстрый выбор (из 10)</span>
+              <span class="text-[12px] text-gray-400">${grade.date || 'Текущая четверть'}</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(val => {
+                const isSelected = Number(grade.score) === val && Number(grade.max) === 10;
+                return `
+                  <button type="button" onclick="applyQuickScore(${sIdx}, ${gIdx}, ${val}, 10)"
+                    class="h-[32px] rounded-[3px] text-[13px] font-medium ${getGradeColorClass(val, 10)} ${isSelected ? 'ring-2 ring-offset-1 ring-[#222222]' : 'opacity-95 hover:opacity-100'} transition">
+                    ${val}/10
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Произвольный ввод балла X/Y -->
+          <div class="pt-2.5 border-t border-gray-200">
+            <label class="block text-[12.5px] text-gray-500 mb-2">Произвольный балл (X / Y)</label>
+            <div class="flex items-center gap-2">
+              <input id="editScoreInput" type="number" min="0" max="100" value="${grade.score}"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+              <span class="text-gray-400 text-base">/</span>
+              <input id="editMaxInput" type="number" min="1" max="100" value="${grade.max}"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+            </div>
+          </div>
+
+          <!-- Кнопки действий -->
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" onclick="deleteGrade(${sIdx}, ${gIdx})"
+              class="px-3 py-2 rounded-[4px] border border-red-200 text-red-600 hover:bg-red-50 text-[13px] font-normal transition">
+              Удалить
+            </button>
+            <button type="button" onclick="insertGradeAfter(${sIdx}, ${gIdx})"
+              class="px-3 py-2 rounded-[4px] border border-[#D4D4D4] text-[#222222] hover:bg-gray-50 text-[13px] font-normal transition">
+              + Рядом
+            </button>
+            <button type="button" onclick="saveManualGrade(${sIdx}, ${gIdx})"
+              class="flex-1 py-2 rounded-[4px] bg-[#1E4620] hover:bg-[#173719] text-white text-[13.5px] font-medium transition">
+              Сохранить
+            </button>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function applyQuickScore(sIdx, gIdx, score, max) {
+      subjects[sIdx].grades[gIdx].score = score;
+      subjects[sIdx].grades[gIdx].max = max;
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`Оценка изменена на ${score}/${max}`);
+    }
+
+    function saveManualGrade(sIdx, gIdx) {
+      const scoreVal = parseInt(document.getElementById('editScoreInput').value, 10);
+      const maxVal = parseInt(document.getElementById('editMaxInput').value, 10);
+
+      if (isNaN(scoreVal) || isNaN(maxVal) || maxVal <= 0 || scoreVal < 0) {
+        showToast('Укажите корректный балл');
+        return;
+      }
+
+      const clampedScore = Math.min(scoreVal, maxVal);
+      subjects[sIdx].grades[gIdx].score = clampedScore;
+      subjects[sIdx].grades[gIdx].max = maxVal;
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`Сохранено: ${clampedScore}/${maxVal}`);
+    }
+
+    function insertGradeAfter(sIdx, gIdx) {
+      subjects[sIdx].grades.splice(gIdx + 1, 0, {
+        score: 9,
+        max: 10,
+        date: 'Сегодня',
+        topic: 'Работа на уроке'
+      });
+      persistSubjects();
+      renderSubjects();
+      openEditGradeModal(sIdx, gIdx + 1);
+      showToast('Добавлена новая оценка 9/10');
+    }
+
+    function deleteGrade(sIdx, gIdx) {
+      subjects[sIdx].grades.splice(gIdx, 1);
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast('Оценка удалена');
+    }
+
+    // Модальное окно добавления новой оценки в конец предмета
+    function openAddGradeModal(sIdx) {
+      const subj = subjects[sIdx];
+      document.getElementById('modalTitle').textContent = `${subj.title} • Новая оценка`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <div class="text-[12.5px] text-gray-500 mb-2">Выберите балл (из 10)</div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(val => `
+                <button type="button" onclick="confirmAddGrade(${sIdx}, ${val}, 10)"
+                  class="h-[32px] rounded-[3px] text-[13px] font-medium ${getGradeColorClass(val, 10)} hover:opacity-90 transition">
+                  ${val}/10
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="pt-2.5 border-t border-gray-200">
+            <label class="block text-[12.5px] text-gray-500 mb-2">Или укажите свой вариант (X / Y)</label>
+            <div class="flex items-center gap-2">
+              <input id="newScoreInput" type="number" min="0" max="100" value="9"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+              <span class="text-gray-400">/</span>
+              <input id="newMaxInput" type="number" min="1" max="100" value="10"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+              <button type="button" onclick="confirmManualNewGrade(${sIdx})"
+                class="px-4 py-2 rounded-[4px] bg-[#1E4620] text-white text-[13px] font-medium shrink-0">
+                Добавить
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function confirmAddGrade(sIdx, score, max) {
+      subjects[sIdx].grades.push({
+        score,
+        max,
+        date: 'Сегодня',
+        topic: 'Формативное оценивание'
+      });
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`Добавлена оценка ${score}/${max}`);
+    }
+
+    function confirmManualNewGrade(sIdx) {
+      const s = parseInt(document.getElementById('newScoreInput').value, 10);
+      const m = parseInt(document.getElementById('newMaxInput').value, 10);
+      if (isNaN(s) || isNaN(m) || m <= 0 || s < 0) {
+        showToast('Введите корректный балл');
+        return;
+      }
+      confirmAddGrade(sIdx, Math.min(s, m), m);
+    }
+
+    // Редактирование блока СОР / СОЧ справа от графика
+    function openEditSorModal(sIdx) {
+      const subj = subjects[sIdx];
+      const curScore = subj.sorScore !== null ? subj.sorScore : '';
+      const curMax = subj.sorMax || 20;
+
+      document.getElementById('modalTitle').textContent = `${subj.title} • СОр / СОч`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-4">
+          <p class="text-[12.5px] text-gray-500 leading-relaxed">
+            Укажите набранный балл за суммативное оценивание (например, 14 из 19). Оставьте поле пустым, чтобы очистить блок.
+          </p>
+          <div class="flex items-center gap-2.5">
+            <div class="flex-1">
+              <label class="block text-[11.5px] text-gray-400 mb-1">Набрано</label>
+              <input id="sorScoreInput" type="number" min="0" max="100" placeholder="—" value="${curScore}"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+            </div>
+            <span class="text-gray-400 mt-5">/</span>
+            <div class="flex-1">
+              <label class="block text-[11.5px] text-gray-400 mb-1">Максимум</label>
+              <input id="sorMaxInput" type="number" min="1" max="100" value="${curMax}"
+                class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-1.5 text-center text-[15px] font-medium text-[#222222]" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            ${subj.sorScore !== null ? `
+              <button type="button" onclick="clearSorScore(${sIdx})"
+                class="px-3.5 py-2 rounded-[4px] border border-[#D4D4D4] text-gray-600 hover:bg-gray-50 text-[13px] font-normal transition">
+                Очистить
+              </button>
+            ` : ''}
+            <button type="button" onclick="saveSorScore(${sIdx})"
+              class="flex-1 py-2 rounded-[4px] bg-[#1E4620] hover:bg-[#173719] text-white text-[13.5px] font-medium transition">
+              Сохранить СОр/СОч
+            </button>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function saveSorScore(sIdx) {
+      const rawScore = document.getElementById('sorScoreInput').value.trim();
+      const maxVal = parseInt(document.getElementById('sorMaxInput').value, 10) || 20;
+
+      if (rawScore === '') {
+        subjects[sIdx].sorScore = null;
+        persistSubjects();
+        renderSubjects();
+        closeModal();
+        showToast('Блок СОр/СОч очищен');
+        return;
+      }
+
+      const scoreVal = parseInt(rawScore, 10);
+      if (isNaN(scoreVal) || scoreVal < 0 || maxVal <= 0) {
+        showToast('Некорректное значение');
+        return;
+      }
+
+      subjects[sIdx].sorScore = Math.min(scoreVal, maxVal);
+      subjects[sIdx].sorMax = maxVal;
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`СОр/СОч обновлён: ${subjects[sIdx].sorScore}/${maxVal}`);
+    }
+
+    function clearSorScore(sIdx) {
+      subjects[sIdx].sorScore = null;
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast('Блок СОр/СОч очищен');
+    }
+
+    // Переименование или удаление существующего предмета при клике на его заголовок
+    function openEditSubjectModal(sIdx) {
+      const subj = subjects[sIdx];
+      document.getElementById('modalTitle').textContent = 'Настройка предмета';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <label class="block text-[12.5px] text-gray-500 mb-1.5">Название предмета</label>
+            <input id="editSubjectNameInput" type="text" value="${subj.title.replace(/"/g, '&quot;')}"
+              class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-2 text-[14px] font-normal text-[#222222]" />
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            ${subjects.length > 1 ? `
+              <button type="button" onclick="deleteSubject(${sIdx})"
+                class="px-3.5 py-2 rounded-[4px] border border-red-200 text-red-600 hover:bg-red-50 text-[13px] font-normal transition">
+                Удалить предмет
+              </button>
+            ` : ''}
+            <button type="button" onclick="saveSubjectName(${sIdx})"
+              class="flex-1 py-2 rounded-[4px] bg-[#1E4620] hover:bg-[#173719] text-white text-[13.5px] font-medium transition">
+              Сохранить
+            </button>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function saveSubjectName(sIdx) {
+      const newTitle = document.getElementById('editSubjectNameInput').value.trim();
+      if (!newTitle) {
+        showToast('Введите название предмета');
+        return;
+      }
+      subjects[sIdx].title = newTitle;
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast('Название предмета обновлено');
+    }
+
+    function deleteSubject(sIdx) {
+      const removed = subjects[sIdx].title;
+      subjects.splice(sIdx, 1);
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`Предмет «${removed}» удалён`);
+    }
+
+    // Добавление нового предмета
+    function openAddSubjectModal() {
+      closeDrawer();
+      document.getElementById('modalTitle').textContent = 'Новый предмет';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <label class="block text-[12.5px] text-gray-500 mb-1.5">Название предмета</label>
+            <input id="newSubjectName" type="text" placeholder="Например: Физика или Алгебра"
+              class="w-full border border-[#D4D4D4] focus:border-[#1E4620] focus:outline-none rounded-[4px] px-3 py-2 text-[14px] font-normal text-[#222222]" />
+          </div>
+          <button type="button" onclick="confirmAddSubject()"
+            class="w-full py-2 rounded-[4px] bg-[#1E4620] hover:bg-[#173719] text-white text-[13.5px] font-medium transition">
+            Создать предмет
+          </button>
+        </div>
+      `;
+      openModal();
+      setTimeout(() => {
+        const inp = document.getElementById('newSubjectName');
+        if (inp) inp.focus();
+      }, 100);
+    }
+
+    function confirmAddSubject() {
+      const name = document.getElementById('newSubjectName').value.trim();
+      if (!name) {
+        showToast('Введите название предмета');
+        return;
+      }
+      subjects.push({
+        id: 'subj_' + Date.now(),
+        title: name,
+        grades: [
+          { score: 9, max: 10, date: 'Сегодня', topic: 'Работа на уроке' }
+        ],
+        sorScore: null,
+        sorMax: 20
+      });
+      persistSubjects();
+      renderSubjects();
+      closeModal();
+      showToast(`Предмет «${name}» добавлен`);
+    }
+
+    // Справка (?) со статистикой предмета и подсказкой по редактированию
+    function openHelpModal(sIdx) {
+      const subj = subjects[sIdx];
+      const avgPct = calcAveragePercent(subj.grades);
+      const totalEarned = subj.grades.reduce((s, g) => s + g.score, 0);
+      const totalMax = subj.grades.reduce((s, g) => s + g.max, 0);
+
+      document.getElementById('modalTitle').textContent = `${subj.title} • Статистика`;
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-3 text-[13px] leading-relaxed text-gray-600 font-normal">
+          <div class="bg-[#FAFAFA] border border-[#E0E0E0] rounded-[4px] p-3 flex items-center justify-between">
+            <div>
+              <div class="text-[11.5px] text-gray-400">Средний процент ФО</div>
+              <div class="text-[18px] font-medium text-[#222222]">${avgPct}%</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11.5px] text-gray-400">Сумма баллов</div>
+              <div class="text-[15px] font-medium text-[#222222]">${totalEarned} / ${totalMax}</div>
+            </div>
+          </div>
+
+          <p>Нажмите на любую оценку, чтобы изменить её балл, добавить новую рядом или удалить. Блок справа от графика редактирует оценку за СОр и СОч.</p>
+
+          <div class="grid grid-cols-2 gap-2 pt-1 text-[12px]">
+            <div class="flex items-center gap-2">
+              <span class="grade-emerald font-medium px-2 py-0.5 rounded-[2px]">9–10</span>
+              <span>85–100%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="grade-lime font-medium px-2 py-0.5 rounded-[2px]">7–8</span>
+              <span>65–84%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="grade-amber font-medium px-2 py-0.5 rounded-[2px]">5–6</span>
+              <span>45–64%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="grade-coral font-medium px-2 py-0.5 rounded-[2px]">1–4</span>
+              <span>Ниже 45%</span>
+            </div>
+          </div>
+        </div>
+      `;
+      openModal();
+    }
+
+    function resetDefaultData() {
+      subjects = JSON.parse(JSON.stringify(initialSubjects));
+      persistSubjects();
+      renderSubjects();
+      closeDrawer();
+      showToast('Исходные оценки со скриншота восстановлены');
+    }
+
+    function openModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    });
+
+    // Управление боковым меню
+    const sideDrawer = document.getElementById('sideDrawer');
+    const drawerOverlay = document.getElementById('drawerOverlay');
+
+    function openDrawer() {
+      drawerOverlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        drawerOverlay.classList.remove('opacity-0');
+        sideDrawer.classList.remove('-translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      drawerOverlay.classList.add('opacity-0');
+      sideDrawer.classList.add('-translate-x-full');
+      setTimeout(() => drawerOverlay.classList.add('hidden'), 200);
+    }
+
+    document.getElementById('menuBtn').addEventListener('click', openDrawer);
+    drawerOverlay.addEventListener('click', closeDrawer);
+
+    // Кнопка обновления/сброса в шапке
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.remove('spin-anim');
+      void icon.offsetWidth;
+      icon.classList.add('spin-anim');
+      resetDefaultData();
+    });
+
+    // Переключение вкладок нижнего меню
+    const tabTitles = {
+      lenta: 'Лента событий',
+      schedule: 'Расписание',
+      calendar: 'Календарь',
+      extract: 'Выписка оценок',
+      report: 'Итоговый табель'
+    };
+
+    document.querySelectorAll('.nav-tab').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        const key = tabBtn.getAttribute('data-tab');
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.classList.remove('text-[#E8C766]');
+          btn.classList.add('text-[#9BB5A0]');
+          const svg = btn.querySelector('svg');
+          const span = btn.querySelector('span');
+          if (svg) svg.style.stroke = btn.getAttribute('data-tab') === 'extract' ? 'currentColor' : '';
+          if (span) {
+            span.classList.remove('text-[#E8C766]', 'font-medium');
+            span.classList.add('font-normal');
+          }
+        });
+
+        tabBtn.classList.remove('text-[#9BB5A0]');
+        tabBtn.classList.add('text-[#E8C766]');
+        const activeSpan = tabBtn.querySelector('span');
+        if (activeSpan) {
+          activeSpan.classList.add('text-[#E8C766]', 'font-medium');
+          activeSpan.classList.remove('font-normal');
+        }
+        const activeSvg = tabBtn.querySelector('svg');
+        if (activeSvg && key === 'extract') {
+          activeSvg.style.stroke = '#FFFFFF';
+        }
+
+        document.getElementById('headerTitle').textContent = tabTitles[key] || 'Выписка оценок';
+        if (key !== 'extract') {
+          showToast(`Раздел «${tabTitles[key]}»`);
+        }
+      });
+    });
+
+    // Инициализация
+    renderSubjects();
+  </script>
+</body>
+</html>
